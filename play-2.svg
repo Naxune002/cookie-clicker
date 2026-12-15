@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+<title>Cookie Clicker</title>
+<script><![CDATA[
+// Cookie Clicker launcher. jsDelivr won't serve .html as a page, but it serves .svg,
+// so this SVG swaps itself for a real HTML page. It first shows a choice:
+//  - "Open in about:blank": opens a new tab whose address is about:blank and runs the game there
+//  - "Play here": runs the game full-screen in this tab
+// The game loads from the newest commit, because jsDelivr can keep serving an old "@main" for hours.
+(function () {
+  // Works out the repo from its own jsDelivr link, so the repo can be named anything.
+  var m = location.pathname.match(/\/gh\/([^\/@]+\/[^\/@]+)@([^\/]+)\//);
+  var REPO = m ? m[1] : 'Naxune002/cookie-clicker';
+  var PINNED = m && /^[0-9a-f]{7,40}$/.test(m[2]) ? m[2] : null;
+  var BRANCH = m && !PINNED ? m[2] : 'main';
+  var CDN = 'https://cdn.jsdelivr.net/gh/' + REPO + '@';
+  var X = 'http://www.w3.org/1999/xhtml';
+  var BG = '#2a1609';
+
+  function el(tag, style, text) {
+    var e = document.createElementNS(X, tag);
+    if (style) e.setAttribute('style', style);
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  var html = el('html'), head = el('head'), title = el('title', '', 'Cookie Clicker');
+  var body = el('body', 'margin:0;background:' + BG + ';overflow:hidden;font-family:ui-rounded,-apple-system,system-ui,sans-serif;color:#fbecd8');
+  head.appendChild(title); html.appendChild(head); html.appendChild(body);
+  document.replaceChild(html, document.documentElement);
+
+  // ---- find the newest commit (in the background, before any click) ----
+  var version = PINNED || BRANCH;
+  if (!PINNED) {
+    fetch('https://api.github.com/repos/' + REPO + '/commits/' + BRANCH)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (c) { if (c && /^[0-9a-f]{40}$/.test(c.sha)) version = c.sha; })
+      .catch(function () {});
+  }
+  function gameUrl() { return CDN + version + '/cookie.js'; }
+  function pageHtml() {
+    return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">' +
+      '<title>Cookie Clicker</title>' +
+      '<style>html,body{margin:0;height:100%;background:' + BG + '}</style></head>' +
+      '<body><script>window.COOKIE_INLINE=true</' + 'script><script src="' + gameUrl() + '"></' + 'script></body></html>';
+  }
+
+  // ---- splash ----
+  var splash = el('div', 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;' +
+    'background:radial-gradient(ellipse at 50% 45%,#5b3416 0%,#3a200d 45%,#1e0f05 100%)');
+  var icon = el('div', 'font-size:84px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.6))', '🍪');
+  var h = el('div', 'font-size:34px;font-weight:800;text-shadow:0 2px 0 #000', 'Cookie Clicker');
+  var btnStyle = 'font:inherit;font-size:17px;font-weight:800;border-radius:12px;padding:13px 22px;cursor:pointer;min-width:260px;';
+  var blankBtn = el('button', btnStyle + 'color:#1d0f05;background:#f0a24a;border:0;box-shadow:0 6px 18px rgba(240,162,74,.35)', 'Open in about:blank');
+  var hereBtn = el('button', btnStyle + 'color:#fbecd8;background:rgba(0,0,0,.35);border:1px solid rgba(255,220,170,.25)', 'Play here');
+  var note = el('div', 'font-size:14px;opacity:.75;max-width:340px;line-height:1.45;min-height:40px');
+  splash.appendChild(icon); splash.appendChild(h); splash.appendChild(blankBtn); splash.appendChild(hereBtn); splash.appendChild(note);
+  body.appendChild(splash);
+
+  blankBtn.addEventListener('click', function () {
+    var w = null;
+    try { w = window.open('about:blank', '_blank'); } catch (e) {}
+    if (!w) {
+      note.textContent = 'Your browser blocked the new tab. Allow pop-ups for this site and try again, or press Play here.';
+      return;
+    }
+    try {
+      w.document.open();
+      w.document.write(pageHtml());
+      w.document.close();
+      try { w.focus(); } catch (e) {}
+      note.textContent = 'The game is open in a new about:blank tab. You can close this tab.';
+      blankBtn.textContent = 'Open another';
+    } catch (e) {
+      try { w.close(); } catch (e2) {}
+      note.textContent = 'Couldn’t open it in a blank tab here. Press Play here instead.';
+    }
+  });
+
+  hereBtn.addEventListener('click', function () {
+    var frame = el('iframe', 'position:fixed;inset:0;width:100vw;height:100vh;border:0;display:block');
+    frame.setAttribute('allow', 'autoplay; clipboard-write');
+    frame.srcdoc = pageHtml();
+    frame.onload = function () {
+      try {
+        frame.contentWindow.focus();
+        setInterval(function () { try { title.textContent = frame.contentDocument.title || 'Cookie Clicker'; } catch (e) {} }, 1000);
+      } catch (e) {}
+    };
+    splash.remove();
+    body.appendChild(frame);
+  });
+})();
+]]></script>
+</svg>
